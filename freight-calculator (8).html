@@ -1,0 +1,858 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LV Logistics — Freight Calculator</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0a0a0f;--surface:#12121a;--surface2:#1a1a26;--border:#2a2a3a;--accent:#00d4aa;--accent2:#ff6b35;--text:#e8e8f0;--muted:#6b6b80;--danger:#ff4444;--warn:#ffaa00;}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--text);font-family:'IBM Plex Sans',sans-serif;min-height:100vh;}
+header{border-bottom:1px solid var(--border);padding:18px 40px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:var(--bg);z-index:100;}
+.logo{font-family:'IBM Plex Mono',monospace;font-size:14px;color:var(--accent);letter-spacing:.1em;}
+.logo span{color:var(--muted);}
+.header-tag{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--muted);border:1px solid var(--border);padding:4px 10px;border-radius:2px;}
+.tab-bar{display:flex;border-bottom:1px solid var(--border);padding:0 40px;overflow-x:auto;}
+.tab-btn{font-family:'IBM Plex Mono',monospace;font-size:12px;padding:14px 24px;border:none;background:none;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;transition:all .2s;white-space:nowrap;letter-spacing:.05em;}
+.tab-btn.active{color:var(--accent);border-bottom-color:var(--accent);}
+.tab-btn:hover:not(.active){color:var(--text);}
+.main{display:grid;grid-template-columns:1fr 420px;min-height:calc(100vh - 97px);}
+.form-panel{padding:32px 40px;border-right:1px solid var(--border);overflow-y:auto;}
+.result-panel{padding:32px;background:var(--surface);position:sticky;top:97px;height:calc(100vh - 97px);overflow-y:auto;}
+.panel{display:none;}.panel.active{display:block;}
+.section{margin-bottom:24px;}
+.section-label{font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.15em;color:var(--accent);text-transform:uppercase;margin-bottom:12px;display:flex;align-items:center;gap:10px;}
+.section-label::after{content:'';flex:1;height:1px;background:var(--border);}
+.field{margin-bottom:12px;}
+.field label{display:block;font-size:11px;color:var(--muted);margin-bottom:5px;font-family:'IBM Plex Mono',monospace;letter-spacing:.05em;}
+.field input,.field select{width:100%;background:var(--surface2);border:1px solid var(--border);color:var(--text);padding:9px 12px;font-size:13px;font-family:'IBM Plex Mono',monospace;border-radius:3px;outline:none;transition:border-color .2s;}
+.field input:focus,.field select:focus{border-color:var(--accent);}
+.field input[readonly]{color:var(--muted);cursor:default;}
+.field select option{background:var(--surface2);}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;}
+.grid4{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:8px;}
+.calc-btn{width:100%;padding:13px;background:var(--accent);color:#000;border:none;font-family:'IBM Plex Mono',monospace;font-size:13px;font-weight:600;letter-spacing:.1em;cursor:pointer;border-radius:3px;transition:opacity .2s;margin-top:6px;}
+.calc-btn:hover{opacity:.85;}
+
+/* ── FX CONVERTER BLOCK ── */
+.fx-block{background:var(--surface2);border:1px solid var(--border);border-radius:4px;padding:14px 16px;margin-bottom:14px;}
+.fx-row{display:flex;gap:8px;align-items:flex-end;margin-bottom:10px;}
+.fx-row .field{margin:0;}
+.fx-row .field:first-child{flex:2;}
+.fx-row .field:nth-child(2){flex:1;}
+.fx-row .field:nth-child(3){flex:1;}
+.fx-converted{font-family:'IBM Plex Mono',monospace;font-size:15px;font-weight:600;color:var(--accent);margin-bottom:8px;min-height:22px;}
+.fx-rate-line{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--muted);margin-bottom:6px;display:flex;align-items:center;gap:8px;}
+.fx-dot{width:6px;height:6px;border-radius:50%;background:var(--accent);display:inline-block;flex-shrink:0;}
+.fx-dot.loading{background:var(--warn);animation:pulse 1s infinite;}
+.fx-dot.err{background:var(--danger);}
+@keyframes pulse{0%,100%{opacity:1;}50%{opacity:.2;}}
+.fx-history{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--muted);}
+.fx-history table{width:100%;border-collapse:collapse;margin-top:4px;}
+.fx-history td{padding:3px 0;font-size:10px;}
+.fx-history td:last-child{text-align:right;color:var(--text);}
+.fx-history .up{color:#4caf50;}.fx-history .dn{color:var(--danger);}
+.fx-date-row{display:flex;gap:8px;align-items:center;margin-top:8px;}
+.fx-date-row input{flex:1;background:var(--surface2);border:1px solid var(--border);color:var(--text);padding:6px 10px;font-size:11px;font-family:'IBM Plex Mono',monospace;border-radius:3px;outline:none;}
+.fx-date-row input:focus{border-color:var(--accent);}
+.fx-date-btn{background:none;border:1px solid var(--border);color:var(--muted);font-family:'IBM Plex Mono',monospace;font-size:10px;padding:6px 10px;border-radius:3px;cursor:pointer;white-space:nowrap;}
+.fx-date-btn:hover{border-color:var(--accent);color:var(--accent);}
+.fx-override{margin-top:10px;padding-top:10px;border-top:1px solid var(--border);}
+.fx-override-label{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--warn);}
+.fx-override input:focus{border-color:var(--warn)!important;}
+.piece-row{display:grid;grid-template-columns:1fr 1fr 1fr 1fr 1fr 28px;gap:6px;align-items:flex-end;margin-bottom:8px;padding:10px 10px 6px;background:var(--surface2);border:1px solid var(--border);border-radius:3px;}
+.piece-row .field{margin:0;}
+.piece-row .field label{font-size:10px;}
+.piece-row .field input{padding:7px 8px;font-size:12px;}
+.remove-btn{background:none;border:1px solid var(--border);color:var(--muted);border-radius:3px;cursor:pointer;font-size:14px;padding:0;height:34px;width:28px;display:flex;align-items:center;justify-content:center;margin-bottom:0;align-self:flex-end;}
+.remove-btn:hover{border-color:var(--danger);color:var(--danger);}
+.add-piece-btn{background:none;border:1px dashed var(--border);color:var(--accent);font-family:'IBM Plex Mono',monospace;font-size:11px;padding:8px 14px;border-radius:3px;cursor:pointer;width:100%;margin-top:2px;letter-spacing:.05em;}
+.add-piece-btn:hover{border-color:var(--accent);background:rgba(0,212,170,.05);}
+.totals-bar{background:var(--surface);border:1px solid var(--border);border-radius:3px;padding:8px 12px;margin-top:8px;display:none;font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--muted);}
+.totals-bar.show{display:block;}
+.totals-bar span{color:var(--text);margin-left:4px;}
+.totals-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:4px;}
+.total-item{text-align:center;padding:6px;background:var(--surface2);border-radius:3px;}
+.total-item .ti-label{font-size:9px;color:var(--muted);margin-bottom:2px;}
+.total-item .ti-val{font-size:13px;color:var(--accent);font-weight:600;}
+/* hidden field storing rate */
+.hidden{display:none;}
+
+/* ── RESULTS ── */
+.result-title{font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.15em;color:var(--muted);text-transform:uppercase;margin-bottom:20px;}
+.result-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;height:60%;color:var(--muted);font-family:'IBM Plex Mono',monospace;font-size:12px;text-align:center;gap:12px;}
+.result-empty::before{content:'//';font-size:32px;color:var(--border);}
+.result-row{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border);font-size:13px;}
+.result-row:last-child{border-bottom:none;}
+.result-row .lbl{color:var(--muted);font-size:12px;}
+.result-row .val{font-family:'IBM Plex Mono',monospace;}
+.result-total{margin-top:14px;padding:14px;background:var(--surface2);border:1px solid var(--accent);border-radius:3px;}
+.result-total .t-label{font-size:11px;color:var(--muted);font-family:'IBM Plex Mono',monospace;margin-bottom:6px;}
+.result-total .t-amount{font-size:28px;font-family:'IBM Plex Mono',monospace;color:var(--accent);font-weight:600;}
+.result-formula{font-size:11px;color:var(--muted);font-family:'IBM Plex Mono',monospace;margin-top:12px;line-height:1.8;word-break:break-word;}
+.warn-box{background:rgba(255,170,0,.08);border:1px solid rgba(255,170,0,.3);border-radius:3px;padding:10px 12px;font-size:11px;color:var(--warn);font-family:'IBM Plex Mono',monospace;margin-top:10px;line-height:1.6;}
+.info-box{background:rgba(0,212,170,.06);border:1px solid rgba(0,212,170,.2);border-radius:3px;padding:10px 12px;font-size:11px;color:var(--accent);font-family:'IBM Plex Mono',monospace;margin-top:10px;line-height:1.6;}
+.tag{display:inline-block;font-size:10px;font-family:'IBM Plex Mono',monospace;padding:2px 8px;border-radius:2px;margin-left:6px;}
+.tag-geo{background:rgba(0,212,170,.15);color:var(--accent);}
+.tag-aze{background:rgba(255,107,53,.15);color:var(--accent2);}
+.zone-hint{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--accent);margin-top:-4px;margin-bottom:8px;}
+.country-option{padding:8px 12px;font-family:'IBM Plex Mono',monospace;font-size:12px;cursor:pointer;color:var(--text);border-bottom:1px solid var(--border);}
+.country-option:last-child{border-bottom:none;}
+.country-option:hover,.country-option.active{background:rgba(0,212,170,.1);color:var(--accent);}
+.country-option .co-zone{float:right;font-size:10px;color:var(--muted);background:var(--surface);padding:1px 6px;border-radius:2px;}
+@media(max-width:900px){.main{grid-template-columns:1fr;}.result-panel{position:static;height:auto;}header{padding:14px 20px;}.form-panel{padding:20px;}.tab-bar{padding:0 20px;}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">LV_LOGISTICS <span>// FREIGHT CALC</span></div>
+  <div class="header-tag">SMGO · AZE / GEO</div>
+</header>
+
+<div class="tab-bar">
+  <button class="tab-btn active" onclick="switchTab('courier')">01 / COURIER</button>
+  <button class="tab-btn" onclick="switchTab('air')">02 / AIR FREIGHT</button>
+  <button class="tab-btn" onclick="switchTab('road')">03 / ROAD FREIGHT</button>
+</div>
+
+<div class="main">
+<div class="form-panel">
+
+<!-- FX BLOCK TEMPLATE (injected per panel) -->
+<!-- ══════════ COURIER ══════════ -->
+<div id="panel-courier" class="panel active">
+  <div class="section">
+    <div class="section-label">Origin & Destination</div>
+    <div class="grid2">
+      <div class="field">
+        <label>ORIGIN COUNTRY</label>
+        <div style="position:relative;">
+          <input type="text" id="c-country-input" placeholder="Type to search..." autocomplete="off" oninput="filterCountry('c')" onkeydown="countryKeydown(event,'c')" onfocus="filterCountry('c')">
+          <div id="c-country-dropdown" style="display:none;position:absolute;top:100%;left:0;right:0;background:var(--surface2);border:1px solid var(--accent);border-top:none;border-radius:0 0 3px 3px;max-height:200px;overflow-y:auto;z-index:999;"></div>
+        </div>
+        <input type="hidden" id="c-country">
+      </div>
+      <div class="field"><label>DESTINATION</label><select id="c-dest"><option value="AZE">Azerbaijan</option><option value="GEO">Georgia</option></select></div>
+    </div>
+    <div class="zone-hint" id="c-zone"></div>
+  </div>
+  <div class="section">
+    <div class="section-label">Cargo Details</div>
+    <div id="c-pieces-wrap"></div>
+    <button class="add-piece-btn" onclick="addPiece('c')">+ ADD PIECE</button>
+    <div class="totals-bar" id="c-totals"></div>
+  </div>
+  <div class="section">
+    <div class="section-label">Cargo Value & Currency Converter</div>
+    <div id="fx-c"></div>
+  </div>
+  <button class="calc-btn" onclick="calcCourier()">CALCULATE →</button>
+</div>
+
+<!-- ══════════ AIR ══════════ -->
+<div id="panel-air" class="panel">
+  <div class="section">
+    <div class="section-label">Route</div>
+    <div class="grid2">
+      <div class="field"><label>ORIGIN COUNTRY</label><select id="a-route" onchange="autoFillAirPCC()"><option value="USA">USA</option><option value="GBR">United Kingdom</option><option value="DEU">Germany</option><option value="ITA">Italy</option><option value="UAE">UAE</option><option value="TUR">Turkey</option></select></div>
+      <div class="field"><label>DESTINATION</label><select id="a-dest" onchange="updateAirRoutes()"><option value="AZE">Azerbaijan</option><option value="GEO">Georgia</option></select></div>
+    </div>
+  </div>
+  <div class="section">
+    <div class="section-label">Cargo Details</div>
+    <div id="a-pieces-wrap"></div>
+    <button class="add-piece-btn" onclick="addPiece('a')">+ ADD PIECE</button>
+    <div class="totals-bar" id="a-totals"></div>
+  </div>
+  <div class="section">
+    <div class="section-label">DG & Pre-carriage</div>
+    <div class="grid2">
+      <div class="field"><label>DANGEROUS GOODS?</label><select id="a-dg" onchange="toggleDGClass('a-dg','a-dgwrap')"><option value="no">No</option><option value="yes">Yes</option></select></div>
+      <div class="field" id="a-dgwrap" style="display:none;"><label>DG CLASS</label><select id="a-dgclass"><option value="other">Other (eligible)</option><option value="class1">Class 1 – Explosives</option><option value="class7">Class 7 – Radioactive</option></select></div>
+    </div>
+    <div class="field"><label>PRE-CARRIAGE COUNTRY <span style="color:var(--accent);font-size:10px;">(= origin, override if needed)</span></label><input type="text" id="a-pcc" placeholder="auto-filled from origin route"></div>
+  </div>
+  <div class="section">
+    <div class="section-label">Cargo Value & Currency Converter</div>
+    <div id="fx-a"></div>
+  </div>
+  <button class="calc-btn" onclick="calcAir()">CALCULATE →</button>
+</div>
+
+<!-- ══════════ ROAD ══════════ -->
+<div id="panel-road" class="panel">
+  <div class="section">
+    <div class="section-label">Route</div>
+    <div class="grid2">
+      <div class="field"><label>ORIGIN REGION</label>
+        <select id="r-origin">
+          <option value="MID_UK">Mid UK</option><option value="NORTH_UK">North UK</option>
+          <option value="UK_LONDON">UK London Area</option><option value="BENELUX">Benelux (BE, NL, LX)</option>
+          <option value="NORDICS">Nordics (SE, DK, NO)</option><option value="SPAIN_PT">Spain & Portugal</option>
+          <option value="SOUTH_FR">South France</option><option value="NORTH_FR">North France</option>
+          <option value="CW_DE_AT">Central/West Germany & Austria</option><option value="SN_DE">South & North Germany</option>
+          <option value="SOUTH_IT">South Italy</option><option value="NORTH_IT">North Italy</option>
+          <option value="IST_TUR">Istanbul Area Turkey</option><option value="TURKEY">Turkey</option>
+        </select>
+      </div>
+      <div class="field"><label>DESTINATION</label><select id="r-dest"><option value="AZE">Azerbaijan</option><option value="GEO">Georgia</option></select></div>
+    </div>
+  </div>
+  <div class="section">
+    <div class="section-label">Cargo Measurements</div>
+    <div id="r-pieces-wrap"></div>
+    <button class="add-piece-btn" onclick="addPiece('r')">+ ADD PIECE</button>
+    <div class="totals-bar" id="r-totals"></div>
+  </div>
+  <div class="section">
+    <div class="section-label">DG</div>
+    <div class="field"><label>DANGEROUS GOODS?</label><select id="r-dg"><option value="no">No</option><option value="yes">Yes</option></select></div>
+    <div class="field"><label>PRE-CARRIAGE COUNTRY <span style="color:var(--accent);font-size:10px;">(= origin, override if needed)</span></label><input type="text" id="r-pcc" placeholder="auto from origin region"></div>
+  </div>
+  <div class="section">
+    <div class="section-label">Cargo Value & Currency Converter</div>
+    <div id="fx-r"></div>
+  </div>
+  <button class="calc-btn" onclick="calcRoad()">CALCULATE →</button>
+</div>
+
+</div><!-- end form-panel -->
+
+<div class="result-panel">
+  <div class="result-title">// OUTPUT</div>
+  <div id="result-content">
+    <div class="result-empty">awaiting input<br><span style="font-size:10px;color:var(--border);">fill form and calculate</span></div>
+  </div>
+</div>
+</div><!-- end main -->
+
+<script>
+// ══════════════════════════════════════════
+// FX MODULE
+// ══════════════════════════════════════════
+const FX_CACHE = {};
+const FIXED_RATES = { AZN:0.588, GEL:0.367 }; // not on ECB
+
+function buildFXBlock(prefix) {
+  const today = new Date().toISOString().split('T')[0];
+  const week = new Date(Date.now()-7*864e5).toISOString().split('T')[0];
+  return `
+  <div class="fx-block">
+    <div class="fx-row">
+      <div class="field"><label>AMOUNT</label><input type="number" id="${prefix}-amount" step="0.01" placeholder="0.00" oninput="onFXInput('${prefix}')"></div>
+      <div class="field"><label>FROM</label>
+        <select id="${prefix}-cur" onchange="onFXCurChange('${prefix}')">
+          <option value="USD">USD</option>
+          <option value="GBP">GBP</option>
+          <option value="EUR">EUR</option>
+          <option value="AZN">AZN</option>
+          <option value="GEL">GEL</option>
+        </select>
+      </div>
+      <div class="field"><label>TO USD</label><input type="text" id="${prefix}-usd" readonly placeholder="—"></div>
+    </div>
+    <div class="fx-converted" id="${prefix}-converted">—</div>
+    <div class="fx-rate-line"><span class="fx-dot" id="${prefix}-dot"></span><span id="${prefix}-ratetext">Select currency to load rate</span></div>
+    <div class="fx-date-row">
+      <input type="date" id="${prefix}-date" value="${today}" max="${today}" onchange="onFXDateChange('${prefix}')">
+      <button class="fx-date-btn" onclick="setFXDate('${prefix}','${today}')">Today</button>
+      <button class="fx-date-btn" onclick="setFXDate('${prefix}','${week}')">−7d</button>
+    </div>
+    <div class="fx-history" id="${prefix}-history"></div>
+    <div class="fx-note">Rates: ECB mid-market via Frankfurter · same source as XE.com · updated ~16:00 CET daily</div>
+    <div class="fx-override">
+      <span class="fx-override-label">Not happy with the rate? Enter your own:</span>
+      <div style="display:flex;gap:8px;align-items:center;margin-top:5px;">
+        <span style="font-size:11px;color:var(--muted);font-family:'IBM Plex Mono',monospace;white-space:nowrap;">1 <span class="fx-cur-label" id="${prefix}-curlabel">CUR</span> =</span>
+        <input type="number" id="${prefix}-manual" step="0.0001" placeholder="manual rate" style="flex:1;background:var(--surface2);border:1px solid var(--warn);color:var(--text);padding:6px 10px;font-size:12px;font-family:'IBM Plex Mono',monospace;border-radius:3px;outline:none;" oninput="applyManualRate('${prefix}')">
+        <span style="font-size:11px;color:var(--muted);font-family:'IBM Plex Mono',monospace;">USD</span>
+        <button class="fx-date-btn" onclick="clearManualRate('${prefix}')" style="border-color:var(--warn);color:var(--warn);">✕ clear</button>
+      </div>
+    </div>
+  </div>
+  <input type="hidden" id="${prefix}-rate" value="1">
+  `;
+}
+
+// Inject FX blocks
+document.getElementById('fx-c').innerHTML = buildFXBlock('c');
+document.getElementById('fx-a').innerHTML = buildFXBlock('a');
+document.getElementById('fx-r').innerHTML = buildFXBlock('r');
+
+async function fetchRate(cur, date) {
+  if (cur === 'USD') return 1;
+  if (FIXED_RATES[cur]) return FIXED_RATES[cur];
+  const key = cur + '_' + date;
+  if (FX_CACHE[key]) return FX_CACHE[key];
+  const isToday = date === new Date().toISOString().split('T')[0];
+  const endpoint = isToday
+    ? `https://api.frankfurter.dev/v1/latest?base=${cur}&symbols=USD`
+    : `https://api.frankfurter.dev/v1/${date}?base=${cur}&symbols=USD`;
+  const res = await fetch(endpoint);
+  const data = await res.json();
+  const rate = data.rates.USD;
+  FX_CACHE[key] = rate;
+  return rate;
+}
+
+async function fetch7DayHistory(cur, toDate) {
+  if (cur === 'USD' || FIXED_RATES[cur]) return null;
+  const from = new Date(new Date(toDate).getTime() - 6*864e5).toISOString().split('T')[0];
+  const key = `hist_${cur}_${from}_${toDate}`;
+  if (FX_CACHE[key]) return FX_CACHE[key];
+  const res = await fetch(`https://api.frankfurter.dev/v1/${from}..${toDate}?base=${cur}&symbols=USD`);
+  const data = await res.json();
+  FX_CACHE[key] = data.rates;
+  return data.rates;
+}
+
+function setDot(prefix, state) {
+  const d = document.getElementById(prefix+'-dot');
+  d.className = 'fx-dot' + (state === 'loading' ? ' loading' : state === 'err' ? ' err' : '');
+}
+
+async function updateFX(prefix) {
+  const cur = document.getElementById(prefix+'-cur').value;
+  const date = document.getElementById(prefix+'-date').value;
+  const amount = parseFloat(document.getElementById(prefix+'-amount').value) || 0;
+
+  setDot(prefix, 'loading');
+  document.getElementById(prefix+'-ratetext').textContent = 'Fetching rate…';
+
+  try {
+    let rate;
+    let rateDate = date;
+
+    if (cur === 'USD') {
+      rate = 1;
+      document.getElementById(prefix+'-ratetext').textContent = '1 USD = 1.0000 USD';
+      setDot(prefix, 'ok');
+      document.getElementById(prefix+'-history').innerHTML = '';
+    } else if (FIXED_RATES[cur]) {
+      rate = FIXED_RATES[cur];
+      document.getElementById(prefix+'-ratetext').textContent = `1 ${cur} = ${rate.toFixed(4)} USD (fixed indicative rate)`;
+      setDot(prefix, 'ok');
+      document.getElementById(prefix+'-history').innerHTML = '';
+    } else {
+      rate = await fetchRate(cur, date);
+      document.getElementById(prefix+'-ratetext').textContent = `1 ${cur} = ${rate.toFixed(4)} USD · ${date}`;
+      setDot(prefix, 'ok');
+
+      // 7-day history
+      const hist = await fetch7DayHistory(cur, date);
+      if (hist) {
+        const dates = Object.keys(hist).sort();
+        let rows = `<table><tr><td colspan="2" style="padding-bottom:4px;color:var(--muted);">Rate history (${cur} → USD)</td></tr>`;
+        let prev = null;
+        dates.forEach(d => {
+          const r = hist[d].USD;
+          let arrow = '';
+          if (prev !== null) {
+            arrow = r > prev ? '<span class="up">↑</span>' : r < prev ? '<span class="dn">↓</span>' : '→';
+          }
+          rows += `<tr><td>${d}</td><td>${arrow} ${r.toFixed(4)}</td></tr>`;
+          prev = r;
+        });
+        rows += '</table>';
+        document.getElementById(prefix+'-history').innerHTML = rows;
+      }
+    }
+
+    document.getElementById(prefix+'-rate').value = rate;
+    const usd = amount * rate;
+    document.getElementById(prefix+'-usd').value = cur === 'USD' ? amount.toFixed(2) : usd.toFixed(2);
+    document.getElementById(prefix+'-converted').textContent = amount > 0
+      ? `${amount.toLocaleString()} ${cur} = $${usd.toFixed(2)} USD`
+      : '—';
+
+  } catch(e) {
+    setDot(prefix, 'err');
+    document.getElementById(prefix+'-ratetext').textContent = 'Failed to fetch rate';
+    document.getElementById(prefix+'-rate').value = 0;
+  }
+}
+
+function onFXInput(prefix) {
+  const rate = parseFloat(document.getElementById(prefix+'-rate').value) || 0;
+  const amount = parseFloat(document.getElementById(prefix+'-amount').value) || 0;
+  const cur = document.getElementById(prefix+'-cur').value;
+  if (rate > 0) {
+    const usd = amount * rate;
+    document.getElementById(prefix+'-usd').value = usd.toFixed(2);
+    document.getElementById(prefix+'-converted').textContent = amount > 0
+      ? `${amount.toLocaleString()} ${cur} = $${usd.toFixed(2)} USD`
+      : '—';
+  }
+}
+
+function onFXCurChange(prefix) {
+  updateCurLabel(prefix);
+  // clear manual override when currency changes
+  document.getElementById(prefix+'-manual').value='';
+  document.getElementById(prefix+'-dot').style.background='';
+  updateFX(prefix);
+}
+function updateCurLabel(prefix){
+  const cur=document.getElementById(prefix+'-cur').value;
+  const el=document.getElementById(prefix+'-curlabel');
+  if(el) el.textContent=cur;
+}
+function applyManualRate(prefix){
+  const manual=parseFloat(document.getElementById(prefix+'-manual').value);
+  if(!manual||manual<=0) return;
+  document.getElementById(prefix+'-rate').value=manual;
+  const amount=parseFloat(document.getElementById(prefix+'-amount').value)||0;
+  const cur=document.getElementById(prefix+'-cur').value;
+  const usd=amount*manual;
+  document.getElementById(prefix+'-usd').value=usd.toFixed(2);
+  document.getElementById(prefix+'-converted').textContent=amount>0?`${amount.toLocaleString()} ${cur} = $${usd.toFixed(2)} USD`:'—';
+  document.getElementById(prefix+'-ratetext').textContent=`1 ${cur} = ${manual.toFixed(4)} USD ⚠️ manual override`;
+  document.getElementById(prefix+'-dot').className='fx-dot';
+  document.getElementById(prefix+'-dot').style.background='var(--warn)';
+}
+function clearManualRate(prefix){
+  document.getElementById(prefix+'-manual').value='';
+  document.getElementById(prefix+'-dot').style.background='';
+  updateFX(prefix);
+}
+function onFXDateChange(prefix) { updateFX(prefix); }
+function setFXDate(prefix, d) {
+  document.getElementById(prefix+'-date').value = d;
+  updateFX(prefix);
+}
+
+// Init all FX blocks on load
+const pieceCounters = {c:0, a:0, r:0};
+['c','a','r'].forEach(p => {
+  document.getElementById(p+'-ratetext').textContent = 'Enter amount and select currency';
+  updateCurLabel(p);
+  addPiece(p); // start with one piece row
+});
+setTimeout(()=>{ if(typeof autoFillAirPCC==='function') autoFillAirPCC(); }, 200);
+
+// ══════════════════════════════════════════
+// RATE TABLES
+// ══════════════════════════════════════════
+const ZONE_MAP = {
+  'armenia':1,'georgia':1,
+  'austria':2,'belarus':2,'belgium':2,'bulgaria':2,'czech republic':2,'czech':2,'estonia':2,'finland':2,'france':2,'germany':2,'hungary':2,'italy':2,'kazakhstan':2,'latvia':2,'liechtenstein':2,'lithuania':2,'moldova':2,'monaco':2,'netherlands':2,'poland':2,'romania':2,'russia':2,'russian federation':2,'san marino':2,'switzerland':2,'turkey':2,'turkiye':2,'ukraine':2,'united kingdom':2,'uk':2,'great britain':2,'england':2,'scotland':2,'wales':2,'lancashire':2,'yorkshire':2,'aberdeen':2,
+  'albania':3,'andorra':3,'bosnia':3,'canary islands':3,'croatia':3,'cyprus':3,'denmark':3,'gibraltar':3,'greece':3,'guernsey':3,'ireland':3,'jersey':3,'kosovo':3,'kyrgyzstan':3,'luxembourg':3,'malta':3,'montenegro':3,'north macedonia':3,'norway':3,'portugal':3,'serbia':3,'slovakia':3,'slovenia':3,'spain':3,'sweden':3,'tajikistan':3,'uae':3,'united arab emirates':3,'uzbekistan':3,'galway':3,
+  'canada':4,'usa':4,'united states':4,'united states of america':4,'fairburn':4,
+  'bangladesh':5,'bhutan':5,'brunei':5,'cambodia':5,'china':5,'hong kong':5,'india':5,'indonesia':5,'iran':5,'israel':5,'japan':5,'korea':5,'south korea':5,'laos':5,'macau':5,'malaysia':5,'mongolia':5,'myanmar':5,'nepal':5,'philippines':5,'singapore':5,'sri lanka':5,'taiwan':5,'thailand':5,'vietnam':5,'changwon':5,'gyeongsangnam':5,
+};
+
+const COURIER_RATES={0.5:[70,91,108,110,115,145],1:[79,108,126,129,135,168],1.5:[86,120,139,144,149,189],2:[94,132,152,158,163,210],2.5:[103,144,165,171,178,235],3:[110,152,176,184,190,255],3.5:[116,161,188,196,201,275],4:[122,169,199,209,213,295],4.5:[129,177,210,221,225,315],5:[135,186,221,234,237,335],5.5:[140,194,230,244,248,351],6:[145,202,240,255,258,367],6.5:[149,211,250,265,269,383],7:[154,219,259,276,279,399],7.5:[159,228,269,286,290,415],8:[164,236,279,297,301,431],8.5:[169,244,288,307,311,446],9:[174,253,298,317,322,462],9.5:[179,261,308,328,332,478],10:[183,269,317,338,343,494],10.5:[188,276,324,345,350,506],11:[193,282,330,351,357,518],11.5:[198,288,336,357,364,529],12:[203,295,342,364,371,541],12.5:[208,301,349,370,378,553],13:[213,307,355,376,386,565],13.5:[217,313,361,382,393,576],14:[222,320,367,389,400,588],14.5:[227,326,374,395,407,600],15:[232,332,380,401,414,612],15.5:[237,338,386,408,421,623],16:[242,345,392,414,428,635],16.5:[246,351,399,420,435,647],17:[251,357,405,427,442,659],17.5:[256,364,411,433,450,671],18:[261,370,417,439,457,682],18.5:[266,376,424,446,464,694],19:[271,382,430,452,471,706],19.5:[276,389,436,458,478,718],20:[280,395,442,464,485,729],20.5:[284,399,447,472,492,741],21:[287,403,452,480,499,753],21.5:[291,408,457,487,506,765],22:[295,412,462,495,513,776],22.5:[298,416,467,503,520,788],23:[302,420,472,510,527,800],23.5:[305,424,476,518,534,812],24:[309,428,481,526,541,823],24.5:[312,433,486,534,548,835],25:[316,437,491,541,555,847],25.5:[312,432,485,537,550,840],26:[316,436,490,545,557,852],26.5:[319,440,495,552,564,863],27:[323,444,500,560,571,875],27.5:[326,448,504,567,578,886],28:[329,452,509,575,584,898],28.5:[333,456,514,582,591,910],29:[336,460,519,590,598,921],29.5:[340,464,523,597,605,933],30:[343,469,528,605,612,944],31:[349,483,543,619,626,964],32:[354,498,558,633,640,985],33:[360,513,573,646,653,1005],34:[366,528,587,660,667,1025],35:[367,537,596,667,674,1034],36:[373,552,611,681,688,1054],37:[378,567,625,694,702,1074],38:[384,582,640,708,715,1094],39:[389,596,655,722,729,1114],40:[395,611,669,736,743,1134],41:[396,619,677,741,749,1142],42:[402,634,691,755,762,1162],43:[407,648,706,769,776,1182],44:[413,663,720,782,790,1202],45:[418,678,735,796,803,1222]};
+
+const AIR={AZE:{USA:{rates:[6.80,5.40,4.80,4.25,4.15,4.15],min:500},GBR:{rates:[5.20,2.95,2.90,2.65,2.45,2.40],min:300},DEU:{rates:[5.05,4.35,3.95,3.50,3.10,2.95],min:400},ITA:{rates:[4.90,3.25,2.90,2.75,2.65,2.55],min:470},UAE:{rates:[6.45,4.40,3.55,3.10,2.75,2.65],min:400},TUR:{rates:[4.30,3.15,2.55,2.40,2.25,2.20],min:255}},GEO:{USA:{rates:[6.90,6.30,6.20,4.85,5.90,4.95],min:700},GBR:{rates:[2.55,2.35,2.25,2.10,1.90,1.80],min:600},DEU:{rates:[3.25,2.90,2.80,2.60,2.20,2.10],min:200},ITA:{rates:[2.65,2.45,2.20,2.10,2.05,2.00],min:500},UAE:{rates:[5.25,4.40,3.45,3.25,2.75,2.70],min:500},TUR:{rates:[4.60,4.10,3.75,3.45,3.10,3.05],min:400}}};
+
+const PC_RATES={GBR:[1.00,0.90,0.55,0.45,0.35,0.16,0.15],ITA:[0.90,0.70,0.40,0.30,0.25,0.16,0.15],NLD:[0.90,0.70,0.40,0.30,0.25,0.16,0.15],DEU:[0.90,0.70,0.40,0.30,0.25,0.16,0.15],FRA:[0.90,0.70,0.40,0.30,0.25,0.16,0.15],ESP:[0.90,0.70,0.40,0.30,0.25,0.16,0.15],BEL:[0.90,0.70,0.40,0.30,0.25,0.16,0.15],AUT:[0.90,0.70,0.40,0.30,0.25,0.16,0.15],DNK:[1.80,1.50,0.80,0.55,0.45,0.35,0.30],HUN:[0.90,0.70,0.40,0.30,0.25,0.16,0.15],PRT:[0.90,0.70,0.40,0.30,0.25,0.16,0.15],CHE:[0.90,0.70,0.40,0.30,0.25,0.16,0.15],NOR:[1.80,1.50,0.80,0.55,0.45,0.35,0.30],SWE:[1.80,1.50,0.80,0.55,0.45,0.35,0.30],ARE:[0.90,0.70,0.40,0.30,0.25,0.16,0.15],USA:[1.80,1.50,0.90,0.55,0.45,0.35,0.35],SGP:[0.90,0.70,0.40,0.30,0.25,0.16,0.15],MYS:[0.90,0.70,0.40,0.30,0.25,0.16,0.15],AUS:[1.80,1.50,0.75,0.55,0.45,0.35,0.35],TUR:[0.90,0.70,0.40,0.30,0.25,0.16,0.15]};
+
+const PC_MAP={'united kingdom':'GBR','uk':'GBR','great britain':'GBR','england':'GBR','scotland':'GBR','wales':'GBR','lancashire':'GBR','yorkshire':'GBR','aberdeen':'GBR','blackburn':'GBR','lincoln':'GBR','cleckheaton':'GBR','galway':'GBR','ireland':'GBR','italy':'ITA','netherlands':'NLD','holland':'NLD','germany':'DEU','france':'FRA','spain':'ESP','belgium':'BEL','austria':'AUT','denmark':'DNK','hungary':'HUN','portugal':'PRT','switzerland':'CHE','norway':'NOR','sweden':'SWE','uae':'ARE','united arab emirates':'ARE','usa':'USA','united states':'USA','united states of america':'USA','singapore':'SGP','malaysia':'MYS','australia':'AUS','turkey':'TUR','türkiye':'TUR'};
+
+const ROAD={AZE:{MID_UK:{min:520,ldm:795,kg:0.74,cbm:168},NORTH_UK:{min:550,ldm:810,kg:0.77,cbm:170},UK_LONDON:{min:500,ldm:780,kg:0.72,cbm:165},BENELUX:{min:350,ldm:665,kg:0.55,cbm:142},NORDICS:{min:575,ldm:825,kg:0.80,cbm:175},SPAIN_PT:{min:485,ldm:775,kg:0.70,cbm:155},SOUTH_FR:{min:385,ldm:675,kg:0.56,cbm:145},NORTH_FR:{min:350,ldm:665,kg:0.55,cbm:142},CW_DE_AT:{min:375,ldm:675,kg:0.56,cbm:145},SN_DE:{min:350,ldm:665,kg:0.55,cbm:140},SOUTH_IT:{min:485,ldm:765,kg:0.67,cbm:155},NORTH_IT:{min:350,ldm:675,kg:0.56,cbm:145},IST_TUR:{min:200,ldm:320,kg:0.28,cbm:74},TURKEY:{min:225,ldm:335,kg:0.30,cbm:77}},GEO:{MID_UK:{min:485,ldm:775,kg:0.70,cbm:158},NORTH_UK:{min:500,ldm:785,kg:0.72,cbm:162},UK_LONDON:{min:460,ldm:760,kg:0.68,cbm:155},BENELUX:{min:325,ldm:645,kg:0.53,cbm:135},NORDICS:{min:550,ldm:785,kg:0.74,cbm:165},SPAIN_PT:{min:460,ldm:750,kg:0.63,cbm:150},SOUTH_FR:{min:350,ldm:650,kg:0.52,cbm:140},NORTH_FR:{min:340,ldm:645,kg:0.53,cbm:135},CW_DE_AT:{min:350,ldm:645,kg:0.53,cbm:135},SN_DE:{min:325,ldm:635,kg:0.52,cbm:135},SOUTH_IT:{min:465,ldm:740,kg:0.60,cbm:142},NORTH_IT:{min:325,ldm:650,kg:0.53,cbm:135},IST_TUR:{min:185,ldm:300,kg:0.25,cbm:70},TURKEY:{min:200,ldm:320,kg:0.28,cbm:75}}};
+
+const T1_ORIGINS=['MID_UK','NORTH_UK','UK_LONDON','BENELUX','NORDICS','SPAIN_PT','SOUTH_FR','NORTH_FR','CW_DE_AT','SN_DE','SOUTH_IT','NORTH_IT'];
+const UK_ORIGINS=['MID_UK','NORTH_UK','UK_LONDON'];
+
+// ══════════════════════════════════════════
+// HELPERS
+// ══════════════════════════════════════════
+function $(id){return document.getElementById(id);}
+function fmt(n){return '$'+n.toFixed(2);}
+function getUSD(prefix){
+  const amount=parseFloat($(prefix+'-amount').value)||0;
+  const rate=parseFloat($(prefix+'-rate').value)||1;
+  return amount*rate;
+}
+function switchTab(t){
+  document.querySelectorAll('.tab-btn').forEach((b,i)=>b.classList.toggle('active',['courier','air','road'][i]===t));
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  $('panel-'+t).classList.add('active');
+  $('result-content').innerHTML='<div class="result-empty">awaiting input<br><span style="font-size:10px;color:var(--border);">fill form and calculate</span></div>';
+}
+const ALL_COUNTRIES = [
+  ['Afghanistan',6],['Albania',3],['Algeria',6],['Armenia',1],['Australia',6],['Austria',2],
+  ['Azerbaijan',1],['Bahrain',6],['Bangladesh',5],['Belarus',2],['Belgium',2],['Bhutan',5],
+  ['Bosnia',3],['Brazil',6],['Brunei',5],['Bulgaria',2],['Cambodia',5],['Canada',4],
+  ['China',5],['Croatia',3],['Cyprus',3],['Czech Republic',2],['Denmark',3],['Estonia',2],
+  ['Finland',2],['France',2],['Georgia',1],['Germany',2],['Greece',3],['Hong Kong',5],
+  ['Hungary',2],['Iceland',6],['India',5],['Indonesia',5],['Iran',5],['Iraq',6],
+  ['Ireland',3],['Israel',5],['Italy',2],['Japan',5],['Jordan',6],['Kazakhstan',2],
+  ['Kenya',6],['Korea',5],['Kosovo',3],['Kuwait',6],['Kyrgyzstan',3],['Latvia',2],
+  ['Lebanon',6],['Lithuania',2],['Luxembourg',3],['Malaysia',5],['Malta',3],['Moldova',2],
+  ['Mongolia',5],['Montenegro',3],['Morocco',6],['Myanmar',5],['Nepal',5],['Netherlands',2],
+  ['New Zealand',6],['Nigeria',6],['North Macedonia',3],['Norway',3],['Oman',6],
+  ['Pakistan',6],['Philippines',5],['Poland',2],['Portugal',3],['Qatar',6],['Romania',2],
+  ['Russia',2],['Saudi Arabia',6],['Serbia',3],['Singapore',5],['Slovakia',3],['Slovenia',3],
+  ['South Africa',6],['Spain',3],['Sri Lanka',5],['Sweden',3],['Switzerland',2],
+  ['Taiwan',5],['Tajikistan',3],['Thailand',5],['Tunisia',6],['Turkey',2],['Turkmenistan',6],
+  ['UAE',3],['Ukraine',2],['United Arab Emirates',3],['United Kingdom',2],['United States',4],
+  ['Uruguay',6],['Uzbekistan',3],['Vietnam',5],['Yemen',6]
+];
+
+let countryActiveIdx = -1;
+
+function filterCountry(prefix) {
+  const input = $(prefix+'-country-input');
+  const dropdown = $(prefix+'-country-dropdown');
+  const q = input.value.trim().toLowerCase();
+  countryActiveIdx = -1;
+  if(!q){ dropdown.style.display='none'; return; }
+
+  // Zone number shortcut: if input is 1-6, show as zone selection
+  if(/^[1-6]$/.test(q.trim())) {
+    const zone = parseInt(q);
+    $(prefix+'-country').value = 'Zone '+zone;
+    $(prefix+'-zone').textContent = '→ ZONE '+zone+' SELECTED DIRECTLY';
+    dropdown.innerHTML = `<div class="country-option" style="color:var(--accent);">Zone ${zone} — direct zone entry</div>`;
+    dropdown.style.display='block';
+    return;
+  }
+
+  const matches = ALL_COUNTRIES.filter(([name])=>name.toLowerCase().includes(q));
+  if(!matches.length){ dropdown.style.display='none'; return; }
+  dropdown.innerHTML = matches.slice(0,10).map(([name,zone],i)=>
+    `<div class="country-option" data-name="${name}" onmousedown="selectCountry('${prefix}','${name}',${zone})">${name}<span class="co-zone">Zone ${zone}</span></div>`
+  ).join('');
+  dropdown.style.display='block';
+}
+
+function selectCountry(prefix, name, zone) {
+  $(prefix+'-country-input').value = name;
+  $(prefix+'-country').value = name;
+  $(prefix+'-country-dropdown').style.display = 'none';
+  $(prefix+'-zone').textContent = '→ ZONE '+zone+' DETECTED';
+}
+
+function countryKeydown(e, prefix) {
+  const dropdown = $(prefix+'-country-dropdown');
+  const opts = dropdown.querySelectorAll('.country-option');
+  if(!opts.length) return;
+  if(e.key==='ArrowDown'){ e.preventDefault(); countryActiveIdx=Math.min(countryActiveIdx+1,opts.length-1); }
+  else if(e.key==='ArrowUp'){ e.preventDefault(); countryActiveIdx=Math.max(countryActiveIdx-1,0); }
+  else if(e.key==='Enter'&&countryActiveIdx>=0){ e.preventDefault(); opts[countryActiveIdx].dispatchEvent(new MouseEvent('mousedown')); return; }
+  else if(e.key==='Escape'){ dropdown.style.display='none'; return; }
+  opts.forEach((o,i)=>o.classList.toggle('active',i===countryActiveIdx));
+  if(countryActiveIdx>=0) opts[countryActiveIdx].scrollIntoView({block:'nearest'});
+}
+
+document.addEventListener('click', e=>{
+  ['c'].forEach(p=>{ const d=$(p+'-country-dropdown'); if(d&&!d.contains(e.target)&&e.target.id!==p+'-country-input') d.style.display='none'; });
+});
+
+function getZone(c){const q=c.trim().toLowerCase();for(const[k,v] of Object.entries(ZONE_MAP)){if(q===k||q.includes(k)||k.includes(q))return v;}return null;}
+function showZone(inputId,zoneId){const z=getZone($(inputId).value);$(zoneId).textContent=z?'→ ZONE '+z+' DETECTED':'';}
+function getPCCode(c){return PC_MAP[c.trim().toLowerCase()]||null;}
+function getPCRate(code,kg){const r=PC_RATES[code];if(!r)return null;const bp=[300,500,1000,2000,5000,10000,20000];for(let i=0;i<bp.length;i++)if(kg<=bp[i])return r[i];return r[r.length-1];}
+function roundCourier(v){if(v<=30){const d=v%1;if(d===0)return v;if(d<=0.5)return Math.floor(v)+0.5;return Math.ceil(v);}return Math.ceil(v);}
+function getCourierRate(kg,z){const ws=Object.keys(COURIER_RATES).map(Number).sort((a,b)=>a-b);if(COURIER_RATES[kg])return COURIER_RATES[kg][z-1];for(let i=ws.length-1;i>=0;i--)if(kg>=ws[i])return COURIER_RATES[ws[i]][z-1];return COURIER_RATES[0.5][z-1];}
+function getAirRate(dest,route,kg){const t=AIR[dest][route];let i=0;if(kg>1500)i=5;else if(kg>1000)i=4;else if(kg>500)i=3;else if(kg>300)i=2;else if(kg>100)i=1;return{rate:t.rates[i],min:t.min};}
+function calcDGFee(kg){return Math.max(kg*0.15,90);}
+function getInsRegion(code){const uw=['GBR','DEU','ITA','FRA','ESP','NLD','BEL','AUT','CHE','PRT','DNK','NOR','SWE'];const fm=['USA','UAE','TUR','SGP','MYS','AUS','ARE','HUN'];if(uw.includes(code))return{pct:0.0015,label:'UK/Western Europe'};if(fm.includes(code))return{pct:0.002,label:'Far East/Middle East/North America'};return{pct:0.003,label:'Rest of World'};}
+// ══════════════════════════════════════════
+// MULTI-PIECE SYSTEM
+// ══════════════════════════════════════════
+
+function addPiece(prefix) {
+  const id = ++pieceCounters[prefix];
+  const wrap = $(prefix+'-pieces-wrap');
+  const div = document.createElement('div');
+  div.className = 'piece-row';
+  div.id = prefix+'-piece-'+id;
+  // courier uses vol÷5000, air uses vol÷6000, road uses vol÷6000 for vol wt + LDM
+  const volDiv = prefix==='c' ? 5000 : 6000;
+  div.innerHTML = `
+    <div class="field"><label>L (cm)</label><input type="number" step="0.1" placeholder="0" oninput="updateTotals('${prefix}')"></div>
+    <div class="field"><label>W (cm)</label><input type="number" step="0.1" placeholder="0" oninput="updateTotals('${prefix}')"></div>
+    <div class="field"><label>H (cm)</label><input type="number" step="0.1" placeholder="0" oninput="updateTotals('${prefix}')"></div>
+    <div class="field"><label>Weight (kg)</label><input type="number" step="0.01" placeholder="0" oninput="updateTotals('${prefix}')"></div>
+    <div class="field"><label>Pcs</label><input type="number" value="1" min="1" oninput="updateTotals('${prefix}')"></div>
+    <button class="remove-btn" onclick="removePiece('${prefix}','${prefix}-piece-${id}')">×</button>
+  `;
+  wrap.appendChild(div);
+  updateTotals(prefix);
+}
+
+function removePiece(prefix, rowId) {
+  const el = $(rowId);
+  if(el) el.remove();
+  updateTotals(prefix);
+}
+
+function getPieces(prefix) {
+  const wrap = $(prefix+'-pieces-wrap');
+  const rows = wrap.querySelectorAll('.piece-row');
+  const pieces = [];
+  rows.forEach(row => {
+    const inputs = row.querySelectorAll('input');
+    const l=+inputs[0].value, w=+inputs[1].value, h=+inputs[2].value;
+    const wt=+inputs[3].value, pcs=+inputs[4].value||1;
+    const grossWt = wt * pcs;
+    const volDiv = prefix==='c' ? 5000 : 6000;
+    const volWt  = l&&w&&h ? (l*w*h/volDiv)*pcs : 0;
+    const cbm3000 = l&&w&&h ? (l*w*h/3000)*pcs : 0;
+    const ldm    = l&&w ? ((w/100)*(l/100)/2.4)*pcs : 0;
+    const cbmM3  = l&&w&&h ? ((l/100)*(w/100)*(h/100))*pcs : 0;
+    // Per-piece: compare vol weight vs gross weight → take higher
+    const chargeableVol = Math.max(grossWt, volWt);
+    // Per-piece: compare cbm3000 vs gross weight → take higher (for pre-carriage)
+    const chargeablePC  = Math.max(grossWt, cbm3000);
+    // Per-piece: compare cbmM3 vs gross weight → take higher (for road freight)
+    const chargeableRoad = Math.max(grossWt, cbmM3);
+    pieces.push({l,w,h,wt,pcs,grossWt,volWt,cbm3000,ldm,cbmM3,chargeableVol,chargeablePC,chargeableRoad});
+  });
+  return pieces;
+}
+
+function getTotals(prefix) {
+  const pieces = getPieces(prefix);
+  return {
+    grossWt:       pieces.reduce((s,p)=>s+p.grossWt, 0),
+    volWt:         pieces.reduce((s,p)=>s+p.volWt, 0),
+    cbm3000:       pieces.reduce((s,p)=>s+p.cbm3000, 0),
+    ldm:           pieces.reduce((s,p)=>s+p.ldm, 0),
+    cbmM3:         pieces.reduce((s,p)=>s+p.cbmM3, 0),
+    chargeableVol: pieces.reduce((s,p)=>s+p.chargeableVol, 0),  // sum of per-piece max(gross,vol)
+    chargeablePC:  pieces.reduce((s,p)=>s+p.chargeablePC, 0),   // sum of per-piece max(gross,cbm3000)
+    chargeableRoad:pieces.reduce((s,p)=>s+p.chargeableRoad, 0), // sum of per-piece max(gross,cbmM3)
+    count:         pieces.length
+  };
+}
+
+function updateTotals(prefix) {
+  const t = getTotals(prefix);
+  const bar = $(prefix+'-totals');
+  if(t.count === 0) { bar.classList.remove('show'); return; }
+  bar.classList.add('show');
+
+  let grid = '';
+  if(prefix === 'c') {
+    grid = `
+      <div class="total-item"><div class="ti-label">GROSS WT</div><div class="ti-val">${t.grossWt.toFixed(2)} kg</div></div>
+      <div class="total-item"><div class="ti-label">VOL.WT (÷5000)</div><div class="ti-val">${t.volWt.toFixed(3)} kg</div></div>
+    `;
+  } else if(prefix === 'a') {
+    grid = `
+      <div class="total-item"><div class="ti-label">GROSS WT</div><div class="ti-val">${t.grossWt.toFixed(2)} kg</div></div>
+      <div class="total-item"><div class="ti-label">VOL.WT (÷6000)</div><div class="ti-val">${t.volWt.toFixed(3)} kg</div></div>
+    `;
+  } else {
+    grid = `
+      <div class="total-item"><div class="ti-label">GROSS WT</div><div class="ti-val">${t.grossWt.toFixed(2)} kg</div></div>
+      <div class="total-item"><div class="ti-label">CBM (m³)</div><div class="ti-val">${t.cbmM3.toFixed(4)}</div></div>
+      <div class="total-item"><div class="ti-label">LDM</div><div class="ti-val">${t.ldm.toFixed(4)}</div></div>
+    `;
+  }
+
+  bar.innerHTML = `
+    <div style="font-size:10px;color:var(--muted);margin-bottom:6px;">${t.count} piece(s) · totals</div>
+    <div class="totals-grid">${grid}</div>
+  `;
+}
+
+function toggleDGClass(s,w){$(w).style.display=$(s).value==='yes'?'':'none';}
+function updateAirRoutes(){
+  const d=$('a-dest').value;
+  const n={USA:'USA',GBR:'United Kingdom',DEU:'Germany',ITA:'Italy',UAE:'UAE',TUR:'Turkey'};
+  $('a-route').innerHTML=Object.keys(AIR[d]).map(k=>`<option value="${k}">${n[k]}</option>`).join('');
+  autoFillAirPCC();
+}
+function autoFillAirPCC(){
+  const route=$('a-route').value;
+  const names={USA:'United States',GBR:'United Kingdom',DEU:'Germany',ITA:'Italy',UAE:'United Arab Emirates',TUR:'Turkey'};
+  if($('a-pcc').value===''||Object.values(names).includes($('a-pcc').value)){
+    $('a-pcc').value=names[route]||'';
+  }
+}
+function showResult(h){$('result-content').innerHTML=h;}
+
+// ══════════════════════════════════════════
+// COURIER CALC
+// ══════════════════════════════════════════
+function calcCourier(){
+  const country=$('c-country').value.trim()||$('c-country-input').value.trim();
+  const dest=$('c-dest').value;
+  const pieces=getPieces('c');
+  if(!country||pieces.length===0||pieces.every(p=>p.grossWt===0)){showResult('<div class="warn-box">Please enter origin country and add at least one piece with weight.</div>');return;}
+
+  // Check if direct zone entry (e.g. "Zone 2" or just "2")
+  let zone;
+  const zoneMatch = country.match(/^Zone\s*([1-6])$/i) || $('c-country-input').value.trim().match(/^([1-6])$/);
+  if(zoneMatch) {
+    zone = parseInt(zoneMatch[1]);
+  } else {
+    zone = getZone(country);
+    if(!zone){showResult('<div class="warn-box">Country not found in zone table.</div>');return;}
+  }
+  let totalFreight=0;
+  pieces.forEach(p=>{
+    const chargeable=Math.max(p.grossWt, p.volWt);
+    const chgKg=roundCourier(chargeable);
+    totalFreight+=getCourierRate(chgKg,zone);
+  });
+  const t=getTotals('c');
+  const valUSD=getUSD('c');
+  let ins=0;
+  if(valUSD>0)ins=Math.max((valUSD+totalFreight)*0.003,20);
+  const total=totalFreight+ins;
+  const formula=fmt(totalFreight)+' (Courier)'+(ins>0?' + '+fmt(ins)+' (Insurance)':'')+' = '+fmt(total);
+  const cur=$('c-cur').value,amount=parseFloat($('c-amount').value)||0;
+  showResult(`
+    <div class="result-row"><span class="lbl">Origin / Zone</span><span class="val">${country} → Zone ${zone} <span class="tag tag-${dest.toLowerCase()}">${dest}</span></span></div>
+    <div class="result-row"><span class="lbl">Total gross weight</span><span class="val">${t.grossWt.toFixed(2)} kg</span></div>
+    <div class="result-row"><span class="lbl">Total volumetric weight</span><span class="val">${t.volWt.toFixed(3)} kg</span></div>
+    <div class="result-row"><span class="lbl">Courier freight (per-piece sum)</span><span class="val">${fmt(totalFreight)}</span></div>
+    ${valUSD>0?`<div class="result-row"><span class="lbl">Cargo value (${amount} ${cur} → USD)</span><span class="val">${fmt(valUSD)}</span></div>`:''}
+    ${ins>0?`<div class="result-row"><span class="lbl">Insurance (0.3% CIF, min $20)</span><span class="val">${fmt(ins)}</span></div>`:''}
+    <div class="result-total"><div class="t-label">TOTAL ESTIMATED COST</div><div class="t-amount">${fmt(total)}</div></div>
+    <div class="result-formula">${formula}</div>
+  `);
+}
+
+// ══════════════════════════════════════════
+// AIR CALC
+// ══════════════════════════════════════════
+function calcAir(){
+  const dest=$('a-dest').value,route=$('a-route').value;
+  const dg=$('a-dg').value==='yes',dgClass=$('a-dgclass').value;
+  const pcc=$('a-pcc').value.trim();
+  const pieces=getPieces('a');
+  const t=getTotals('a');
+  if(pieces.length===0||t.grossWt===0){showResult('<div class="warn-box">Please add at least one piece with weight.</div>');return;}
+  if(dg&&(dgClass==='class1'||dgClass==='class7')){showResult('<div class="warn-box">⚠️ Class 1 & Class 7 cannot use standard pricing. Contact airline directly.</div>');return;}
+
+  // Air freight: per-piece, compare grossWt vs cbm÷6000
+  let totalRawF=0;
+  pieces.forEach(p=>{
+    const chargeable=Math.max(p.grossWt, p.volWt); // volWt already uses ÷6000
+    totalRawF+=chargeable;
+  });
+  const{rate,min}=getAirRate(dest,route,totalRawF);
+  const rawF=totalRawF*rate,baseF=Math.max(rawF,min),minApplied=rawF<min;
+  let dgFee=0;
+  if(dg){const dgPkg=route==='USA'?0.90:0.80;dgFee=200+(totalRawF*dgPkg);}
+  const freightTotal=baseF+dgFee;
+
+  // Pre-carriage: per-piece, compare grossWt vs cbm÷3000
+  let pcCost=0,pcCode=null,pcNote='';
+  if(pcc){
+    pcCode=getPCCode(pcc);
+    if(pcCode){
+      let totalPCchargeable=0;
+      pieces.forEach(p=>{ totalPCchargeable+=Math.max(p.grossWt, p.cbm3000); });
+      const pcRate=getPCRate(pcCode,totalPCchargeable);
+      pcCost=Math.max(totalPCchargeable*pcRate,150);
+      if(dg)pcCost+=calcDGFee(t.grossWt);
+    } else pcNote='⚠️ Pre-carriage country not in schedule';
+  }
+
+  const valUSD=getUSD('a');
+  let ins=0;
+  if(valUSD>0){const reg=getInsRegion(route);ins=Math.max((valUSD+freightTotal+pcCost)*reg.pct,20);}
+  const total=freightTotal+pcCost+ins;
+  const bkt=totalRawF>1500?'1,501+ kg':totalRawF>1000?'1,001–1,500 kg':totalRawF>500?'501–1,000 kg':totalRawF>300?'301–500 kg':totalRawF>100?'101–300 kg':'1–100 kg';
+  let formula=fmt(baseF)+' (Air freight)';
+  if(dgFee>0)formula+=' + '+fmt(dgFee)+' (DG)';
+  if(pcCost>0)formula+=' + '+fmt(pcCost)+' (Pre-carriage)';
+  if(ins>0)formula+=' + '+fmt(ins)+' (Insurance)';
+  formula+=' = '+fmt(total);
+  const cur=$('a-cur').value,amount=parseFloat($('a-amount').value)||0;
+  showResult(`
+    <div class="result-row"><span class="lbl">Route</span><span class="val">${route}/${dest} <span class="tag tag-${dest.toLowerCase()}">${dest}</span></span></div>
+    <div class="result-row"><span class="lbl">Total gross weight</span><span class="val">${t.grossWt.toFixed(2)} kg</span></div>
+    <div class="result-row"><span class="lbl">Total chargeable weight</span><span class="val">${totalRawF.toFixed(3)} kg</span></div>
+    <div class="result-row"><span class="lbl">Bracket / Rate</span><span class="val">${bkt} → ${fmt(rate)}/kg</span></div>
+    <div class="result-row"><span class="lbl">Raw freight</span><span class="val">${fmt(rawF)}</span></div>
+    <div class="result-row"><span class="lbl">Minimum (${route}/${dest})</span><span class="val">${fmt(min)} ${minApplied?'✓ applied':'—'}</span></div>
+    <div class="result-row"><span class="lbl">Base freight</span><span class="val">${fmt(baseF)}</span></div>
+    ${dgFee>0?`<div class="result-row"><span class="lbl">DG fee</span><span class="val">${fmt(dgFee)}</span></div>`:''}
+    ${pcCost>0?`<div class="result-row"><span class="lbl">Pre-carriage (${pcCode})</span><span class="val">${fmt(pcCost)}</span></div>`:''}
+    ${pcNote?`<div class="warn-box">${pcNote}</div>`:''}
+    ${valUSD>0?`<div class="result-row"><span class="lbl">Cargo value (${amount} ${cur} → USD)</span><span class="val">${fmt(valUSD)}</span></div>`:''}
+    ${ins>0?`<div class="result-row"><span class="lbl">Insurance (min $20)</span><span class="val">${fmt(ins)}</span></div>`:''}
+    <div class="result-total"><div class="t-label">TOTAL ESTIMATED COST</div><div class="t-amount">${fmt(total)}</div></div>
+    <div class="result-formula">${formula}</div>
+    <div class="info-box">Rates include airline THC, delivery & surcharges. DG, magnetic inspection & secondary screening not included.</div>
+  `);
+}
+
+// ══════════════════════════════════════════
+// ROAD CALC
+// ══════════════════════════════════════════
+function calcRoad(){
+  const origin=$('r-origin').value,dest=$('r-dest').value;
+  const dg=$('r-dg').value==='yes';
+  const pieces=getPieces('r');
+  const t=getTotals('r');
+  if(pieces.length===0||t.grossWt===0){showResult('<div class="warn-box">Please add at least one piece with weight.</div>');return;}
+
+  const ORIG_CODE={MID_UK:'GBR',NORTH_UK:'GBR',UK_LONDON:'GBR',BENELUX:'BEL',NORDICS:'NOR',SPAIN_PT:'ESP',SOUTH_FR:'FRA',NORTH_FR:'FRA',CW_DE_AT:'DEU',SN_DE:'DEU',SOUTH_IT:'ITA',NORTH_IT:'ITA',IST_TUR:'TUR',TURKEY:'TUR'};
+  const ORIG_NAME={MID_UK:'United Kingdom',NORTH_UK:'United Kingdom',UK_LONDON:'United Kingdom',BENELUX:'Belgium/Netherlands/Luxembourg',NORDICS:'Norway/Sweden/Denmark',SPAIN_PT:'Spain/Portugal',SOUTH_FR:'France',NORTH_FR:'France',CW_DE_AT:'Germany/Austria',SN_DE:'Germany',SOUTH_IT:'Italy',NORTH_IT:'Italy',IST_TUR:'Turkey',TURKEY:'Turkey'};
+  const rates=ROAD[dest][origin];
+
+  // Road freight: per-piece compare grossWt vs cbmM3 vs ldm, take highest, multiply by rate
+  let totalByKG=0,totalByCBM=0,totalByLDM=0;
+  pieces.forEach(p=>{
+    totalByKG+=p.grossWt*rates.kg;
+    totalByCBM+=p.cbmM3*rates.cbm;
+    totalByLDM+=p.ldm*rates.ldm;
+  });
+  // For each piece pick highest basis then sum
+  let roadRaw=0;
+  pieces.forEach(p=>{
+    const byKG=p.grossWt*rates.kg;
+    const byCBM=p.cbmM3*rates.cbm;
+    const byLDM=p.ldm*rates.ldm;
+    roadRaw+=Math.max(byKG,byCBM,byLDM);
+  });
+  const roadFreight=Math.max(roadRaw,rates.min),minApplied=roadRaw<rates.min;
+
+  // Pre-carriage: per-piece compare grossWt vs cbm3000, sum chargeables
+  const pcOverride=$('r-pcc').value.trim();
+  const pcCode=pcOverride?getPCCode(pcOverride):ORIG_CODE[origin];
+  let pcCost=0;
+  if(pcCode){
+    let totalPCchargeable=0;
+    pieces.forEach(p=>{ totalPCchargeable+=Math.max(p.grossWt, p.cbm3000); });
+    const pcRate=getPCRate(pcCode,totalPCchargeable);
+    pcCost=Math.max(totalPCchargeable*pcRate,150);
+  }
+
+  let dgFee=0;
+  if(dg&&pcCode)dgFee=calcDGFee(t.grossWt);
+  const t1=T1_ORIGINS.includes(origin),isUK=UK_ORIGINS.includes(origin),t1Cost=t1?150:0;
+  const valUSD=getUSD('r');
+  let ins=0,insRate=0,insLabel='';
+  if(valUSD>0){const reg=getInsRegion(pcCode);insRate=reg.pct;insLabel=reg.label;ins=(valUSD+roadFreight+pcCost+dgFee+t1Cost)*insRate;}
+  const total=roadFreight+pcCost+dgFee+t1Cost+ins;
+  let formula=fmt(roadFreight)+' (Road)';
+  if(pcCost>0)formula+=' + '+fmt(pcCost)+' (Pre-carriage)';
+  if(dgFee>0)formula+=' + '+fmt(dgFee)+' (DG)';
+  if(t1)formula+=' + '+fmt(t1Cost)+' (T1)';
+  if(ins>0)formula+=' + '+fmt(ins)+' (Insurance)';
+  formula+=' = '+fmt(total);
+  const cur=$('r-cur').value,amount=parseFloat($('r-amount').value)||0;
+  showResult(`
+    <div class="result-row"><span class="lbl">Route</span><span class="val">${ORIG_NAME[origin]} → ${dest} <span class="tag tag-${dest.toLowerCase()}">${dest}</span></span></div>
+    <div class="result-row"><span class="lbl">Total gross weight</span><span class="val">${t.grossWt.toFixed(2)} kg</span></div>
+    <div class="result-row"><span class="lbl">Total CBM</span><span class="val">${t.cbmM3.toFixed(4)} m³</span></div>
+    <div class="result-row"><span class="lbl">Total LDM</span><span class="val">${t.ldm.toFixed(4)}</span></div>
+    <div class="result-row"><span class="lbl">Minimum</span><span class="val">${fmt(rates.min)} ${minApplied?'✓ applied':'—'}</span></div>
+    <div class="result-row"><span class="lbl">Road freight (per-piece sum)</span><span class="val">${fmt(roadFreight)}</span></div>
+    ${pcCost>0?`<div class="result-row"><span class="lbl">Pre-carriage (${pcCode})</span><span class="val">${fmt(pcCost)}</span></div>`:''}
+    ${dgFee>0?`<div class="result-row"><span class="lbl">DG fee (min $90)</span><span class="val">${fmt(dgFee)}</span></div>`:''}
+    ${t1?`<div class="result-row"><span class="lbl">T1 transit document</span><span class="val">${fmt(t1Cost)}</span></div>`:''}
+    ${valUSD>0?`<div class="result-row"><span class="lbl">Cargo value (${amount} ${cur} → USD)</span><span class="val">${fmt(valUSD)}</span></div>`:''}
+    ${ins>0?`<div class="result-row"><span class="lbl">Insurance (${(insRate*100).toFixed(2)}% · ${insLabel})</span><span class="val">${fmt(ins)}</span></div>`:''}
+    <div class="result-total"><div class="t-label">TOTAL ESTIMATED COST</div><div class="t-amount">${fmt(total)}</div></div>
+    <div class="result-formula">${formula}</div>
+    ${t1?`<div class="warn-box">T1 mandatory.${isUK?' UK Export Declaration (EX) also required.':''} Confirm cost with customs agent.</div>`:''}
+    <div class="info-box">Toll fees billed separately. Waiting time over 3 hrs may incur extra charges.</div>
+  `);
+}
+</script>
+</body>
+</html>
